@@ -41,6 +41,21 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <link rel="icon" type="image/png" sizes="512x512" href="/icon-512.png" />
 
         <script dangerouslySetInnerHTML={{ __html: `
+          (function() {
+            function enforceMobileViewport() {
+              var meta = document.querySelector('meta[name="viewport"]');
+              if (!meta) {
+                meta = document.createElement('meta');
+                meta.name = 'viewport';
+                document.head.appendChild(meta);
+              }
+              meta.setAttribute('content', 'width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover');
+            }
+            enforceMobileViewport();
+            window.addEventListener('resize', enforceMobileViewport);
+            window.addEventListener('orientationchange', enforceMobileViewport);
+          })();
+
           if ('serviceWorker' in navigator) {
             window.addEventListener('load', function() {
               navigator.serviceWorker.register('/sw.js');
