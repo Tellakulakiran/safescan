@@ -116,10 +116,19 @@ function generateStyledCard(
         return
       }
 
+      let settled = false
+      const finish = (result: string) => {
+        if (settled) return
+        settled = true
+        clearTimeout(timer)
+        resolve(result)
+      }
+      const timer = setTimeout(() => finish(qrDataUrl), 3000)
+
       const qr = new Image()
-      qr.crossOrigin = 'anonymous'
       qr.onload = () => {
-        // 1. Dark Slate Gradient Background
+        try {
+          // 1. Dark Slate Gradient Background
         const bg = ctx.createLinearGradient(0, 0, 0, height)
         bg.addColorStop(0, '#070d18')
         bg.addColorStop(0.5, '#0b1424')
@@ -322,14 +331,36 @@ function generateStyledCard(
         ctx.font = '500 16px "Barlow", sans-serif, system-ui'
         ctx.fillText('SafeScan Universal Guardian Network • Open in App or Browser', width / 2, 1495)
 
-        resolve(canvas.toDataURL('image/png'))
+        finish(canvas.toDataURL('image/png'))
+        } catch {
+          finish(qrDataUrl)
+        }
       }
-      qr.onerror = () => resolve(qrDataUrl)
+      qr.onerror = () => finish(qrDataUrl)
       qr.src = qrDataUrl
     } catch {
       resolve(qrDataUrl)
     }
   })
+}
+
+async function generateSafeQRCode(fullQrUrl: string, fallbackUrl: string): Promise<string> {
+  const opts = {
+    width: 500,
+    margin: 2,
+    color: { dark: '#000000', light: '#ffffff' },
+    errorCorrectionLevel: 'M' as const,
+  }
+  try {
+    return await QRCode.toDataURL(fullQrUrl, opts)
+  } catch {
+    try {
+      return await QRCode.toDataURL(fallbackUrl, { ...opts, errorCorrectionLevel: 'L' })
+    } catch {
+      const svg = await QRCode.toString(fallbackUrl, { type: 'svg', width: 400, margin: 2, errorCorrectionLevel: 'L' })
+      return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`
+    }
+  }
 }
 
 export default function CreatePage() {
@@ -384,37 +415,59 @@ export default function CreatePage() {
     const conditions= (document.getElementById('ep-conditions') as HTMLInputElement).value.trim()
     const notes     = (document.getElementById('ep-notes')      as HTMLInputElement).value.trim()
     const organ     = (document.getElementById('ep-organ')      as HTMLInputElement).checked
-    const age       = dob ? Math.floor((Date.now() - new Date(dob).getTime()) / 31557600000) : null
+    const rawAge    = dob ? Math.floor((Date.now() - new Date(dob).getTime()) / 31557600000) : null
+    const age       = rawAge !== null && Number.isFinite(rawAge) && rawAge >= 0 ? rawAge : null
+    const payload   = JSON.stringify({
+      name, bloodType: blood, age, dob, insurance, organDonor: organ,
+      allergies, medications: meds, conditions, notes, contacts,
+    })
 
     setLoading(true)
     try {
-      const res  = await fetch('/api/profiles', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, bloodType: blood, age, dob, insurance, organDonor: organ,
-                               allergies, medications: meds, conditions, notes, contacts }),
-      })
-      const data = await res.json()
-      if (!res.ok) { showToast(data.error || 'Failed to save', 'err'); setLoading(false); return }
+      let res: Response | null = null
+      let lastErr: unknown = null
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          res = await fetch('/api/profiles', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: payload,
+          })
+          if (res.ok || res.status < 500) break
+        } catch (err) {
+          lastErr = err
+        }
+        if (attempt === 0) await new Promise(r => setTimeout(r, 600))
+      }
+
+      if (!res) {
+        console.error('Profile save network error:', lastErr)
+        showToast('Network error. Check internet and try again.', 'err')
+        setLoading(false)
+        return
+      }
+
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok || !data?.id) {
+        showToast(data?.error || 'Failed to save profile. Try again.', 'err')
+        setLoading(false)
+        return
+      }
 
       // Generate high-resolution QR pointing to the live profile URL with offline emergency payload
       const offlineParams = new URLSearchParams()
-      if (name) offlineParams.set('n', name)
+      if (name) offlineParams.set('n', name.slice(0, 60))
       if (blood) offlineParams.set('b', blood)
-      if (allergies && allergies.length > 0) offlineParams.set('a', allergies.slice(0, 3).join(','))
+      if (allergies && allergies.length > 0) offlineParams.set('a', allergies.slice(0, 3).join(',').slice(0, 80))
       if (contacts && contacts.length > 0) {
-        offlineParams.set('c', contacts.map((c: any) => `${c.name}:${c.phone}:${c.rel || ''}`).join(';'))
+        offlineParams.set('c', contacts.slice(0, 3).map((c: any) => `${c.name}:${c.phone}:${c.rel || ''}`).join(';').slice(0, 140))
       }
       const profileUrl = `${window.location.origin}/p/${data.id}`
       const fullQrUrl = `${profileUrl}?${offlineParams.toString()}`
 
-      const qrImg = await QRCode.toDataURL(fullQrUrl, {
-        width: 500, margin: 2,
-        color: { dark: '#000000', light: '#ffffff' },
-        errorCorrectionLevel: 'M',
-      })
+      const qrImg = await generateSafeQRCode(fullQrUrl, profileUrl)
 
-      // Generate the attractive high-resolution emergency ID card
+      // Generate the attractive high-resolution emergency ID card (falls back to qrImg if canvas fails)
       const cardImg = await generateStyledCard(qrImg, {
         name,
         bloodType: blood,
@@ -438,6 +491,26 @@ export default function CreatePage() {
         organDonor: organ,
       })
       try {
+        const existingRaw = localStorage.getItem('safescan_all_profiles')
+        let allProfiles: Array<{ id: string; name: string; bloodType: string; allergies: string[] }> = []
+        if (existingRaw) {
+          allProfiles = JSON.parse(existingRaw)
+        } else {
+          const prevId = localStorage.getItem('safescan_my_id')
+          if (prevId && prevId !== data.id) {
+            let prevAllergies: string[] = []
+            try { prevAllergies = JSON.parse(localStorage.getItem('safescan_my_allergies') || '[]') } catch {}
+            allProfiles.push({
+              id: prevId,
+              name: localStorage.getItem('safescan_my_name') || 'Emergency Profile',
+              bloodType: localStorage.getItem('safescan_my_blood') || 'Unknown',
+              allergies: prevAllergies,
+            })
+          }
+        }
+        allProfiles = allProfiles.filter(p => p.id !== data.id)
+        allProfiles.push({ id: data.id, name, bloodType: blood || 'Unknown', allergies })
+        localStorage.setItem('safescan_all_profiles', JSON.stringify(allProfiles))
         localStorage.setItem('safescan_my_id', data.id)
         localStorage.setItem('safescan_my_name', name)
         localStorage.setItem('safescan_my_blood', blood || 'Unknown')
@@ -446,9 +519,11 @@ export default function CreatePage() {
       } catch (err) {
         console.warn('Could not save to localStorage', err)
       }
+      window.scrollTo({ top: 0, behavior: 'smooth' })
       showToast('✅ Emergency Profile & Card Ready!', 'ok')
-    } catch {
-      showToast('Network error. Try again.', 'err')
+    } catch (err) {
+      console.error('QR generation error:', err)
+      showToast('Could not generate QR on this device. Please retry.', 'err')
     }
     setLoading(false)
   }
@@ -459,7 +534,8 @@ export default function CreatePage() {
     const a = document.createElement('a')
     a.href = success.cardImg
     const slug = (success.name || 'emergency').toLowerCase().replace(/[^a-z0-9]+/g, '-')
-    a.download = `safescan-emergency-card-${slug}.png`
+    const ext = success.cardImg.startsWith('data:image/svg+xml') ? 'svg' : 'png'
+    a.download = `safescan-emergency-card-${slug}.${ext}`
     a.click()
   }
 
@@ -468,7 +544,8 @@ export default function CreatePage() {
     if (!success) return
     const a = document.createElement('a')
     a.href = success.qrImg
-    a.download = 'safescan-qr.png'
+    const ext = success.qrImg.startsWith('data:image/svg+xml') ? 'svg' : 'png'
+    a.download = `safescan-qr.${ext}`
     a.click()
   }
 
