@@ -1,7 +1,7 @@
 'use client'
 import React from 'react'
 import Link from 'next/link'
-import { usePathname } from 'next/navigation'
+import { usePathname, useRouter } from 'next/navigation'
 
 interface BottomNavProps {
   onOpenScanner?: () => void
@@ -10,6 +10,7 @@ interface BottomNavProps {
 
 export default function BottomNav({ onOpenScanner, onOpenNearby }: BottomNavProps) {
   const pathname = usePathname()
+  const router = useRouter()
 
   // Check if user has saved profile ID
   const [profileId, setProfileId] = React.useState<string | null>(null)
@@ -52,7 +53,7 @@ export default function BottomNav({ onOpenScanner, onOpenNearby }: BottomNavProp
       <button 
         type="button" 
         className="bnav-center-btn"
-        onClick={onOpenScanner}
+        onClick={() => (onOpenScanner ? onOpenScanner() : router.push('/?open=scanner'))}
         aria-label="Scan QR Code"
       >
         <div className="bnav-center-circle">
@@ -71,7 +72,7 @@ export default function BottomNav({ onOpenScanner, onOpenNearby }: BottomNavProp
       <button 
         type="button" 
         className="bnav-item"
-        onClick={onOpenNearby}
+        onClick={() => (onOpenNearby ? onOpenNearby() : router.push('/?open=nearby'))}
       >
         <div className="bnav-icon">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">

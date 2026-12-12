@@ -19,6 +19,21 @@ export default function MobileAppHome() {
   const [isScannerOpen, setIsScannerOpen] = useState(false)
   const [isNearbyOpen, setIsNearbyOpen] = useState(false)
   const [showWallpaperGuide, setShowWallpaperGuide] = useState(false)
+  const [shareToast, setShareToast] = useState<string | null>(null)
+
+  useEffect(() => {
+    try {
+      const sp = new URLSearchParams(window.location.search)
+      const openModal = sp.get('open')
+      if (openModal === 'scanner') {
+        setIsScannerOpen(true)
+        window.history.replaceState({}, '', '/')
+      } else if (openModal === 'nearby') {
+        setIsNearbyOpen(true)
+        window.history.replaceState({}, '', '/')
+      }
+    } catch {}
+  }, [])
 
   useEffect(() => {
     try {
@@ -120,9 +135,31 @@ export default function MobileAppHome() {
                 <span>View Full Emergency QR & Card</span>
                 <span className="btn-arrow">→</span>
               </Link>
-              <Link href="/create" className="btn-add-id">
-                <span>＋ Add Another Emergency ID</span>
-              </Link>
+              <div className="id-card-secondary-row">
+                <Link href="/create" className="btn-add-id">
+                  <span>＋ Add New ID</span>
+                </Link>
+                <button
+                  type="button"
+                  className="btn-share-id"
+                  onClick={() => {
+                    const url = `${window.location.origin}/p/${currentProfile.id}`
+                    if (navigator.share) {
+                      navigator.share({
+                        title: `${currentProfile.name} — SafeScan Emergency ID`,
+                        text: `Emergency Medical ID (${currentProfile.bloodType})`,
+                        url,
+                      }).catch(() => {})
+                    } else {
+                      navigator.clipboard?.writeText(url)
+                      setShareToast('Emergency ID link copied!')
+                      setTimeout(() => setShareToast(null), 2600)
+                    }
+                  }}
+                >
+                  <span>📤 Share ID</span>
+                </button>
+              </div>
             </div>
           </div>
         ) : (
@@ -308,6 +345,8 @@ export default function MobileAppHome() {
         onOpenScanner={() => setIsScannerOpen(true)}
         onOpenNearby={() => setIsNearbyOpen(true)}
       />
+
+      {shareToast && <div className="toast show ok">{shareToast}</div>}
     </div>
   )
 }
