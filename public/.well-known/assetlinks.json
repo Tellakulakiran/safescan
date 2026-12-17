@@ -5,6 +5,8 @@
       "namespace": "android_app",
       "package_name": "com.safescan.medicalid",
       "sha256_cert_fingerprints": [
+        "34:78:4F:1F:87:03:C4:86:F2:32:AB:8E:04:6D:9A:B5:33:DD:02:00:EB:35:2E:81:3E:C2:6F:DE:6E:53:76:AF",
+        "C2:2B:30:17:E4:BF:D4:D8:96:30:AF:7A:70:4B:93:02:C8:B9:53:EA:66:49:11:4A:5F:D3:F6:B9:CE:48:D6:34",
         "4E:9A:4A:BA:48:A3:2B:37:DC:F6:9B:FD:05:95:9C:E4:94:B1:C5:E7:CD:0F:2A:34:0A:00:7E:FC:D4:2C:CF:6E",
         "D5:64:D8:1B:02:A6:09:EA:1B:59:BB:02:21:06:E1:97:75:D3:97:D4:E0:C3:D0:80:F9:45:A6:37:9D:2D:49:BB",
         "A1:B3:19:CD:EF:1E:1B:5A:6B:BF:92:C6:E3:04:7B:0A:0B:09:48:F2:3F:86:A0:E3:28:F8:C2:69:6C:07:3A:44",

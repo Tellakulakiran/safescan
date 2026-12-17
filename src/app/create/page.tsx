@@ -572,7 +572,7 @@ export default function CreatePage() {
         </ul>
       </nav>
 
-      <div style={{paddingTop:'calc(62px + env(safe-area-inset-top, 0px))',minHeight:'100vh',background:'var(--bg)'}}>
+      <div style={{paddingTop:'calc(3.875rem + env(safe-area-inset-top, 0px))',minHeight:'100vh',background:'var(--bg)'}}>
         <div className="ep-wrap">
           <div className="ep-hdr">
             <Link href="/" className="ep-back">←</Link>

@@ -25,7 +25,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en">
       <head>
-        <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
@@ -50,15 +49,57 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                 document.head.appendChild(meta);
               }
               meta.setAttribute('content', 'width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover');
+
+              try {
+                var isTouch = (navigator.maxTouchPoints > 0) || (window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+                var vw = window.innerWidth || document.documentElement.clientWidth || 0;
+                var screenMin = Math.min(window.screen.width || 9999, window.outerWidth || 9999);
+                var vvScale = (window.visualViewport && window.visualViewport.scale) ? window.visualViewport.scale : 1;
+                var isForcedDesktop = isTouch && vw >= 720 && (screenMin <= 540 || vvScale < 0.72);
+                if (isForcedDesktop) {
+                  var realW = (screenMin >= 280 && screenMin <= 540) ? screenMin : (vvScale < 0.75 ? vw * vvScale : 390);
+                  var ratio = Math.min(2.6, Math.max(1.35, vw / Math.max(340, realW)));
+                  document.documentElement.classList.add('safescan-touch-desktop-fix');
+                  document.documentElement.style.fontSize = Math.round(16 * ratio) + 'px';
+                } else {
+                  document.documentElement.classList.remove('safescan-touch-desktop-fix');
+                  document.documentElement.style.fontSize = '';
+                }
+              } catch (e) {}
             }
             enforceMobileViewport();
             window.addEventListener('resize', enforceMobileViewport);
             window.addEventListener('orientationchange', enforceMobileViewport);
+            if (window.visualViewport) {
+              window.visualViewport.addEventListener('resize', enforceMobileViewport);
+            }
           })();
 
+          if ('caches' in window) {
+            caches.keys().then(function(names) {
+              names.forEach(function(n) {
+                if (n === 'safescan-v1' || n === 'safescan-v2' || n === 'safescan-v3') {
+                  caches.delete(n);
+                }
+              });
+            }).catch(function() {});
+          }
+
           if ('serviceWorker' in navigator) {
+            var hadController = !!navigator.serviceWorker.controller;
+            navigator.serviceWorker.addEventListener('controllerchange', function() {
+              if (!hadController) return;
+              try {
+                if (!sessionStorage.getItem('safescan_sw_reloaded')) {
+                  sessionStorage.setItem('safescan_sw_reloaded', '1');
+                  window.location.reload();
+                }
+              } catch (e) {}
+            });
             window.addEventListener('load', function() {
-              navigator.serviceWorker.register('/sw.js');
+              navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).then(function(reg) {
+                reg.update();
+              }).catch(function() {});
             });
           }
         `}} />
