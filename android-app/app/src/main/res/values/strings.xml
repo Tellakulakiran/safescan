@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">SafeScan-Emergency Medical ID</string>
+    <string name="launcher_name">SafeScan</string>
+    <string name="assetStatements">[{ "relation": ["delegate_permission/common.handle_all_urls"], "target": { "namespace": "web", "site": "https://safescan-79br.vercel.app" } }]</string>
+</resources>
