@@ -59,6 +59,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.safescan.medicalid.data.ApiClient
@@ -391,11 +392,18 @@ fun ProfileViewerScreen(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
-                text = "LOCK SCREEN EMERGENCY QR CARD",
+                text = "LOCK SCREEN EMERGENCY QR",
                 color = SafeScanColors.Cyan,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Black,
                 letterSpacing = 1.sp
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = "Privacy mode: Only the scannable QR appears on your lock screen — mobile numbers & details open on scan.",
+                color = SafeScanColors.TextSecondary,
+                fontSize = 11.sp,
+                textAlign = TextAlign.Center
             )
             Spacer(Modifier.height(12.dp))
 
@@ -403,7 +411,7 @@ fun ProfileViewerScreen(
             if (bmp != null) {
                 Image(
                     bitmap = bmp.asImageBitmap(),
-                    contentDescription = "Emergency Lock Screen QR Card",
+                    contentDescription = "Emergency Lock Screen QR Wallpaper",
                     contentScale = ContentScale.FillWidth,
                     modifier = Modifier
                         .fillMaxWidth(0.76f)
@@ -440,7 +448,7 @@ fun ProfileViewerScreen(
                                 val saved = withContext(Dispatchers.IO) {
                                     QrEngine.saveCardToGallery(context, bmp, profile.name)
                                 }
-                                onShowMessage(if (saved) "Saved Emergency QR Card to Pictures/SafeScan!" else "Could not save image")
+                                onShowMessage(if (saved) "Saved Lock Screen QR to Pictures/SafeScan!" else "Could not save image")
                             }
                         },
                         shape = RoundedCornerShape(12.dp),
@@ -449,7 +457,7 @@ fun ProfileViewerScreen(
                     ) {
                         Icon(Icons.Rounded.Download, null, tint = SafeScanColors.Emerald, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("Save PNG", color = SafeScanColors.Emerald, fontWeight = FontWeight.Bold)
+                        Text("Save QR PNG", color = SafeScanColors.Emerald, fontWeight = FontWeight.Bold)
                     }
 
                     OutlinedButton(
@@ -460,7 +468,7 @@ fun ProfileViewerScreen(
                     ) {
                         Icon(Icons.Rounded.Share, null, tint = Color.White, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("Share Card", color = Color.White, fontWeight = FontWeight.Bold)
+                        Text("Share QR", color = Color.White, fontWeight = FontWeight.Bold)
                     }
                 }
             }

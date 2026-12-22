@@ -17,8 +17,6 @@ import android.graphics.Typeface
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
-import android.text.TextPaint
-import android.text.TextUtils
 import androidx.core.content.FileProvider
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.BinaryBitmap
@@ -78,7 +76,8 @@ object QrEngine {
     }
 
     /**
-     * Renders a sharp 1080x1920 lockscreen-ready Emergency Medical ID card PNG natively on device.
+     * Renders a privacy-safe 1080x1920 Lock Screen QR Wallpaper (QR code only — hides mobile numbers
+     * and personal medical details on the locked screen until a responder scans it).
      */
     fun renderEmergencyCardBitmap(profile: MedicalProfile): Bitmap {
         val width = 1080
@@ -97,203 +96,89 @@ object QrEngine {
         }
         canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), bgPaint)
 
-        // Ambient cyan radial glow behind QR
+        // Ambient cyan radial glow centered behind the QR card (clock-safe lower-middle zone)
         val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             shader = RadialGradient(
-                width / 2f, 840f, 520f,
+                width / 2f, 1020f, 520f,
                 intArrayOf(Color.argb(64, 0, 213, 236), Color.argb(16, 0, 180, 200), Color.TRANSPARENT),
                 floatArrayOf(0f, 0.5f, 1f),
                 Shader.TileMode.CLAMP
             )
         }
-        canvas.drawCircle(width / 2f, 840f, 520f, glowPaint)
+        canvas.drawCircle(width / 2f, 1020f, 520f, glowPaint)
 
-        // Subtle grid pattern + frame
+        // Sleek outer frame + corner brackets (top 0..500 stays dark/clear for lock-screen clock)
         val frameRect = RectF(44f, 44f, width - 44f, height - 44f)
         val framePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
             strokeWidth = 4f
-            color = Color.argb(95, 0, 213, 236)
+            color = Color.argb(72, 0, 213, 236)
         }
         canvas.drawRoundRect(frameRect, 44f, 44f, framePaint)
-
-        // Corner accent brackets
-        drawCornerBrackets(canvas, 44f, 44f, width - 44f, height - 44f, 70f)
-
-        // 2. Header shield emblem + Brand
-        drawShieldEmblem(canvas, 128f, 134f, 42f)
+        drawCornerBrackets(canvas, 44f, 44f, width - 44f, height - 44f, 68f)
 
         val boldType = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
         val regType = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
 
-        val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.WHITE
-            textSize = 44f
-            typeface = boldType
-        }
-        canvas.drawText("SAFESCAN", 188f, 140f, titlePaint)
-
-        val subPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#00D5EC")
-            textSize = 20f
-            typeface = boldType
-            letterSpacing = 0.06f
-        }
-        canvas.drawText("EMERGENCY MEDICAL ID", 188f, 174f, subPaint)
-
-        // Red SOS pill (top right)
-        val sosRect = RectF(width - 270f, 102f, width - 86f, 154f)
-        val sosPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#DC2626") }
-        canvas.drawRoundRect(sosRect, 26f, 26f, sosPaint)
-        val pillTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.WHITE
-            textSize = 22f
-            typeface = boldType
-            textAlign = Paint.Align.CENTER
-        }
-        canvas.drawText("SOS / ICE", sosRect.centerX(), sosRect.centerY() + 8f, pillTextPaint)
-
-        // Divider
-        val divPaint = Paint().apply {
-            color = Color.argb(38, 255, 255, 255)
-            strokeWidth = 2f
-        }
-        canvas.drawLine(90f, 210f, width - 90f, 210f, divPaint)
-
-        // 3. Patient Summary Box
-        val pBox = RectF(84f, 238f, width - 84f, 470f)
-        val pFill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(232, 15, 23, 42) }
-        val pBorder = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        // 2. Non-personal SafeScan identifier pill (keeps Android lock-screen clock clear above y=520)
+        val pillRect = RectF(width / 2f - 285f, 528f, width / 2f + 285f, 602f)
+        val glassFill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(235, 10, 17, 30) }
+        val pillBorder = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
             strokeWidth = 2.5f
-            color = Color.argb(80, 0, 213, 236)
+            color = Color.argb(140, 0, 213, 236)
         }
-        canvas.drawRoundRect(pBox, 28f, 28f, pFill)
-        canvas.drawRoundRect(pBox, 28f, 28f, pBorder)
+        canvas.drawRoundRect(pillRect, 37f, 37f, glassFill)
+        canvas.drawRoundRect(pillRect, 37f, 37f, pillBorder)
 
-        val nameTextPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+        drawShieldEmblem(canvas, pillRect.left + 52f, pillRect.centerY(), 20f)
+
+        val badgeTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.WHITE
-            textSize = 48f
+            textSize = 23f
             typeface = boldType
+            letterSpacing = 0.06f
+            textAlign = Paint.Align.CENTER
         }
-        val ellipsizedName = TextUtils.ellipsize(profile.name, nameTextPaint, width - 260f, TextUtils.TruncateAt.END).toString()
-        canvas.drawText(ellipsizedName, 124f, 308f, nameTextPaint)
+        canvas.drawText("SAFESCAN • EMERGENCY ID", pillRect.centerX() + 20f, pillRect.centerY() + 8f, badgeTextPaint)
 
-        // Blood pill
-        val bloodRect = RectF(124f, 336f, 368f, 388f)
-        canvas.drawRoundRect(bloodRect, 26f, 26f, sosPaint)
-        canvas.drawText("BLOOD: ${profile.bloodType}", bloodRect.centerX(), bloodRect.centerY() + 8f, pillTextPaint)
-
-        // Allergies pill
-        val hasAllergies = profile.allergies.isNotEmpty()
-        val allergyRect = RectF(386f, 336f, width - 124f, 388f)
-        val allergyBgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = if (hasAllergies) Color.argb(65, 239, 68, 68) else Color.argb(60, 16, 185, 129)
-        }
-        canvas.drawRoundRect(allergyRect, 26f, 26f, allergyBgPaint)
-        val allergyTextPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = if (hasAllergies) Color.parseColor("#FCA5A5") else Color.parseColor("#6EE7B7")
-            textSize = 21f
-            typeface = boldType
-        }
-        val allergyRaw = if (hasAllergies) "ALLERGIES: ${profile.allergies.joinToString(", ")}" else "NO KNOWN ALLERGIES"
-        val allergyLabel = TextUtils.ellipsize(allergyRaw, allergyTextPaint, allergyRect.width() - 32f, TextUtils.TruncateAt.END).toString()
-        val aw = allergyTextPaint.measureText(allergyLabel)
-        canvas.drawText(allergyLabel, allergyRect.centerX() - aw / 2f, allergyRect.centerY() + 7f, allergyTextPaint)
-
-        val condPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.argb(200, 226, 232, 240)
-            textSize = 22f
-            typeface = regType
-        }
-        val condLine = buildString {
-            if (profile.organDonor) append("ORGAN DONOR  •  ")
-            if (profile.conditions.isNotBlank()) append("Conditions: ${profile.conditions}")
-            else append("Paramedics: Scan QR code below for offline medical info & ICE contacts")
-        }
-        val ellipsizedCond = TextUtils.ellipsize(condLine, condPaint, width - 256f, TextUtils.TruncateAt.END).toString()
-        canvas.drawText(ellipsizedCond, 124f, 438f, condPaint)
-
-        // 4. Center QR White Card
-        val qrOuter = RectF(150f, 502f, width - 150f, 1170f)
-        val qrOuterFill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(242, 10, 17, 30) }
+        // 3. Center High-Contrast QR Card (QR ONLY — zero personal text or mobile numbers)
+        val qrOuter = RectF(135f, 636f, width - 135f, 1436f)
+        val qrOuterFill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(245, 10, 17, 30) }
         val qrOuterBorder = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
             strokeWidth = 4f
-            color = Color.argb(150, 0, 213, 236)
+            color = Color.argb(175, 0, 213, 236)
         }
-        canvas.drawRoundRect(qrOuter, 36f, 36f, qrOuterFill)
-        canvas.drawRoundRect(qrOuter, 36f, 36f, qrOuterBorder)
+        canvas.drawRoundRect(qrOuter, 42f, 42f, qrOuterFill)
+        canvas.drawRoundRect(qrOuter, 42f, 42f, qrOuterBorder)
+        drawCornerBrackets(canvas, 152f, 653f, width - 152f, 1419f, 44f)
 
-        val scanTitle = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        val qrWhiteBox = RectF(190f, 686f, width - 190f, 1386f)
+        val whitePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
+        canvas.drawRoundRect(qrWhiteBox, 30f, 30f, whitePaint)
+
+        val qrBmp = generateQrBitmap(profile.buildShareUrl(compact = false), profile.buildShareUrl(compact = true), 640)
+        val dstQr = RectF(qrWhiteBox.left + 28f, qrWhiteBox.top + 28f, qrWhiteBox.right - 28f, qrWhiteBox.bottom - 28f)
+        canvas.drawBitmap(qrBmp, null, dstQr, Paint(Paint.FILTER_BITMAP_FLAG))
+
+        // 4. Minimal anonymous scan prompt below QR (bottom y=1560..1920 stays clear for shortcuts/fingerprint)
+        val scanPromptPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.parseColor("#00D5EC")
-            textSize = 23f
+            textSize = 26f
             typeface = boldType
             textAlign = Paint.Align.CENTER
             letterSpacing = 0.08f
         }
-        canvas.drawText("SCAN WITHOUT UNLOCKING PHONE", width / 2f, 558f, scanTitle)
+        canvas.drawText("SCAN QR CODE • WORKS OFFLINE", width / 2f, 1492f, scanPromptPaint)
 
-        val qrWhiteBox = RectF(260f, 588f, width - 260f, 1148f)
-        val whitePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
-        canvas.drawRoundRect(qrWhiteBox, 26f, 26f, whitePaint)
-
-        val qrBmp = generateQrBitmap(profile.buildShareUrl(compact = false), profile.buildShareUrl(compact = true), 520)
-        val dstQr = RectF(qrWhiteBox.left + 20f, qrWhiteBox.top + 20f, qrWhiteBox.right - 20f, qrWhiteBox.bottom - 20f)
-        canvas.drawBitmap(qrBmp, null, dstQr, Paint(Paint.FILTER_BITMAP_FLAG))
-
-        // 5. Primary ICE Emergency Contacts Box
-        val iceBox = RectF(84f, 1210f, width - 84f, 1690f)
-        canvas.drawRoundRect(iceBox, 28f, 28f, pFill)
-        canvas.drawRoundRect(iceBox, 28f, 28f, pBorder)
-
-        val iceHdrPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#10B981")
-            textSize = 24f
-            typeface = boldType
-            letterSpacing = 0.07f
-        }
-        canvas.drawText("EMERGENCY CONTACTS (ICE)", 124f, 1266f, iceHdrPaint)
-
-        val contactsToShow = profile.contacts.take(3)
-        var cy = 1310f
-        contactsToShow.forEach { contact ->
-            val rowRect = RectF(120f, cy, width - 120f, cy + 104f)
-            val rowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(180, 30, 41, 59) }
-            canvas.drawRoundRect(rowRect, 20f, 20f, rowPaint)
-
-            val cNamePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.WHITE
-                textSize = 30f
-                typeface = boldType
-            }
-            val cMetaPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.parseColor("#00D5EC")
-                textSize = 26f
-                typeface = boldType
-            }
-            val titleTxt = "${contact.name} (${contact.relation})"
-            canvas.drawText(
-                TextUtils.ellipsize(titleTxt, cNamePaint, rowRect.width() - 48f, TextUtils.TruncateAt.END).toString(),
-                148f,
-                cy + 44f,
-                cNamePaint
-            )
-            canvas.drawText(contact.phone, 148f, cy + 84f, cMetaPaint)
-            cy += 118f
-        }
-
-        // 6. Footer safety banner
-        val footerRect = RectF(84f, 1732f, width - 84f, 1834f)
-        val footerBg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(55, 0, 213, 236) }
-        canvas.drawRoundRect(footerRect, 22f, 22f, footerBg)
-        val fText = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.WHITE
-            textSize = 24f
-            typeface = boldType
+        val privacyNotePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#94A3B8")
+            textSize = 21f
+            typeface = regType
             textAlign = Paint.Align.CENTER
         }
-        canvas.drawText("WORKS 100% OFFLINE • NATIONAL SOS: 112 • AMBULANCE: 108", width / 2f, footerRect.centerY() + 8f, fText)
+        canvas.drawText("Medical details & ICE numbers open only when scanned", width / 2f, 1532f, privacyNotePaint)
 
         return bitmap
     }
@@ -338,8 +223,10 @@ object QrEngine {
         canvas.drawPath(shieldPath, stroke)
 
         val crossPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
-        canvas.drawRoundRect(RectF(cx - 5f, cy - 16f, cx + 5f, cy + 16f), 3f, 3f, crossPaint)
-        canvas.drawRoundRect(RectF(cx - 16f, cy - 5f, cx + 16f, cy + 5f), 3f, 3f, crossPaint)
+        val barHalfLen = r * 0.38f
+        val barHalfThick = r * 0.12f
+        canvas.drawRoundRect(RectF(cx - barHalfThick, cy - barHalfLen, cx + barHalfThick, cy + barHalfLen), 3f, 3f, crossPaint)
+        canvas.drawRoundRect(RectF(cx - barHalfLen, cy - barHalfThick, cx + barHalfLen, cy + barHalfThick), 3f, 3f, crossPaint)
     }
 
     fun setAsLockScreenWallpaper(context: Context, cardBitmap: Bitmap): Pair<Boolean, String> {

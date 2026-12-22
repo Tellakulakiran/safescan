@@ -327,12 +327,12 @@ fun HomeScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
-                        "1. Create or open your Medical ID to generate your high-contrast Emergency QR wallpaper.",
+                        "1. Create or open your Medical ID to generate your privacy-safe Lock Screen QR wallpaper.",
                         color = SafeScanColors.TextSecondary,
                         fontSize = 13.sp
                     )
                     Text(
-                        "2. Tap 'Set Lock Screen' (or 'Save PNG') so responders can scan your QR and call family in 1 tap—even when your phone is locked.",
+                        "2. Only the QR code appears on your lock screen — mobile numbers & medical details remain private until scanned by a responder.",
                         color = SafeScanColors.TextSecondary,
                         fontSize = 13.sp
                     )

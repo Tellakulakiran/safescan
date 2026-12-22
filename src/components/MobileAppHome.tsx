@@ -320,8 +320,8 @@ export default function MobileAppHome() {
               <div className="guide-step">
                 <span className="step-num">2</span>
                 <div>
-                  <h4>Download Wallpaper / Take Screenshot</h4>
-                  <p>Tap the &quot;Download Emergency Card&quot; button or take a screenshot of your QR code.</p>
+                  <h4>Download Lock Screen QR / Take Screenshot</h4>
+                  <p>Tap &quot;Lock Screen&quot; / &quot;Download Lock Screen QR&quot; — only your QR appears on screen while keeping mobile numbers private until scanned.</p>
                 </div>
               </div>
               <div className="guide-step">

@@ -90,24 +90,13 @@ function drawShield(ctx: CanvasRenderingContext2D, cx: number, cy: number, size:
   ctx.restore()
 }
 
-// Generate the attractive high-res Emergency ID Card (1080x1600)
-function generateStyledCard(
-  qrDataUrl: string,
-  profile: {
-    name: string
-    bloodType: string
-    allergies: string[]
-    contacts: Contact[]
-    conditions?: string
-    organDonor?: boolean
-    url: string
-  }
-): Promise<string> {
+// Generate the privacy-safe high-res Lock Screen QR Wallpaper (1080x1920, QR only — zero personal info/numbers)
+function generateStyledCard(qrDataUrl: string): Promise<string> {
   return new Promise((resolve) => {
     try {
       const canvas = document.createElement('canvas')
       const width = 1080
-      const height = 1600
+      const height = 1920
       canvas.width = width
       canvas.height = height
       const ctx = canvas.getContext('2d')
@@ -129,209 +118,93 @@ function generateStyledCard(
       qr.onload = () => {
         try {
           // 1. Dark Slate Gradient Background
-        const bg = ctx.createLinearGradient(0, 0, 0, height)
-        bg.addColorStop(0, '#070d18')
-        bg.addColorStop(0.5, '#0b1424')
-        bg.addColorStop(1, '#050a12')
-        ctx.fillStyle = bg
-        ctx.fillRect(0, 0, width, height)
+          const bg = ctx.createLinearGradient(0, 0, 0, height)
+          bg.addColorStop(0, '#070d18')
+          bg.addColorStop(0.5, '#0b1424')
+          bg.addColorStop(1, '#050a12')
+          ctx.fillStyle = bg
+          ctx.fillRect(0, 0, width, height)
 
-        // 2. Ambient Cyan Glow Behind QR
-        const glow = ctx.createRadialGradient(width / 2, 800, 40, width / 2, 800, 520)
-        glow.addColorStop(0, 'rgba(0, 213, 236, 0.22)')
-        glow.addColorStop(0.5, 'rgba(0, 180, 200, 0.06)')
-        glow.addColorStop(1, 'rgba(0, 0, 0, 0)')
-        ctx.fillStyle = glow
-        ctx.fillRect(0, 300, width, 950)
+          // 2. Ambient Cyan Glow Behind QR (clock-safe lower-middle zone)
+          const glow = ctx.createRadialGradient(width / 2, 1020, 40, width / 2, 1020, 520)
+          glow.addColorStop(0, 'rgba(0, 213, 236, 0.24)')
+          glow.addColorStop(0.5, 'rgba(0, 180, 200, 0.06)')
+          glow.addColorStop(1, 'rgba(0, 0, 0, 0)')
+          ctx.fillStyle = glow
+          ctx.fillRect(0, 480, width, 1080)
 
-        // 3. Card Outer Border with Rounded Corners
-        ctx.strokeStyle = 'rgba(0, 213, 236, 0.35)'
-        ctx.lineWidth = 4
-        drawRoundRect(ctx, 45, 45, width - 90, height - 90, 44)
-        ctx.stroke()
+          // 3. Sleek Outer Frame + Corner Brackets (top 0..500 kept clean for lock-screen clock)
+          ctx.strokeStyle = 'rgba(0, 213, 236, 0.28)'
+          ctx.lineWidth = 4
+          drawRoundRect(ctx, 44, 44, width - 88, height - 88, 44)
+          ctx.stroke()
 
-        // Corner Viewfinder Brackets
-        ctx.strokeStyle = '#00d5ec'
-        ctx.lineWidth = 8
-        drawCornerBrackets(ctx, 45, 45, width - 90, height - 90, 44, 70)
+          ctx.strokeStyle = '#00d5ec'
+          ctx.lineWidth = 8
+          drawCornerBrackets(ctx, 44, 44, width - 88, height - 88, 44, 68)
 
-        // 4. Header: Shield Icon + Title + SOS Badge
-        drawShield(ctx, 115, 125, 36, '#00d5ec')
-
-        ctx.fillStyle = '#ffffff'
-        ctx.font = '900 42px "Barlow", sans-serif, system-ui'
-        ctx.textAlign = 'left'
-        ctx.textBaseline = 'alphabetic'
-        ctx.fillText('SAFESCAN', 170, 138)
-
-        ctx.fillStyle = '#00d5ec'
-        ctx.font = '700 19px "Barlow", sans-serif, system-ui'
-        ctx.fillText('EMERGENCY MEDICAL ID • FIRST RESPONDER ACCESS', 172, 168)
-
-        // SOS Badge (Top right)
-        ctx.fillStyle = '#dc2626'
-        drawRoundRect(ctx, width - 265, 105, 155, 48, 24)
-        ctx.fill()
-        ctx.fillStyle = '#ffffff'
-        ctx.font = '800 20px "Barlow", sans-serif, system-ui'
-        ctx.textAlign = 'center'
-        ctx.fillText('🚨 SOS / ICE', width - 188, 137)
-
-        // Top Divider
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.12)'
-        ctx.lineWidth = 2
-        ctx.beginPath()
-        ctx.moveTo(95, 205)
-        ctx.lineTo(width - 95, 205)
-        ctx.stroke()
-
-        // 5. Patient Profile Info Box
-        const pBoxY = 230
-        ctx.fillStyle = 'rgba(15, 23, 42, 0.9)'
-        drawRoundRect(ctx, 90, pBoxY, width - 180, 225, 28)
-        ctx.fill()
-        ctx.strokeStyle = 'rgba(0, 213, 236, 0.28)'
-        ctx.lineWidth = 2
-        drawRoundRect(ctx, 90, pBoxY, width - 180, 225, 28)
-        ctx.stroke()
-
-        // Cardholder Name
-        ctx.fillStyle = '#ffffff'
-        ctx.font = '800 46px "Barlow", sans-serif, system-ui'
-        ctx.textAlign = 'left'
-        ctx.fillText(profile.name || 'Emergency Medical Profile', 130, pBoxY + 68)
-
-        // Blood Group Pill
-        const blood = profile.bloodType || 'Unknown'
-        ctx.fillStyle = '#dc2626'
-        drawRoundRect(ctx, 130, pBoxY + 98, 230, 48, 24)
-        ctx.fill()
-        ctx.fillStyle = '#ffffff'
-        ctx.font = '800 22px "Barlow", sans-serif, system-ui'
-        ctx.textAlign = 'center'
-        ctx.fillText(`🩸 BLOOD: ${blood}`, 245, pBoxY + 130)
-
-        // Allergies Pill
-        const allergyTxt = profile.allergies && profile.allergies.length > 0
-          ? `⚠️ ${profile.allergies.slice(0, 2).join(', ')}`
-          : '✓ No Known Allergies'
-        ctx.fillStyle = profile.allergies && profile.allergies.length > 0 ? 'rgba(239, 68, 68, 0.22)' : 'rgba(16, 185, 129, 0.22)'
-        drawRoundRect(ctx, 380, pBoxY + 98, 310, 48, 24)
-        ctx.fill()
-        ctx.fillStyle = profile.allergies && profile.allergies.length > 0 ? '#fca5a5' : '#6ee7b7'
-        ctx.font = '700 20px "Barlow", sans-serif, system-ui'
-        ctx.textAlign = 'center'
-        ctx.fillText(allergyTxt, 535, pBoxY + 130)
-
-        // Organ Donor Pill
-        if (profile.organDonor) {
-          ctx.fillStyle = 'rgba(0, 213, 236, 0.22)'
-          drawRoundRect(ctx, 710, pBoxY + 98, 195, 48, 24)
+          // 4. Minimal Non-Personal Identifier Pill (no name, no phone numbers, no medical text)
+          const pillW = 570
+          const pillH = 74
+          const pillX = (width - pillW) / 2
+          const pillY = 528
+          ctx.fillStyle = 'rgba(10, 17, 30, 0.92)'
+          drawRoundRect(ctx, pillX, pillY, pillW, pillH, 37)
           ctx.fill()
-          ctx.fillStyle = '#38bdf8'
-          ctx.font = '700 19px "Barlow", sans-serif, system-ui'
+          ctx.strokeStyle = 'rgba(0, 213, 236, 0.55)'
+          ctx.lineWidth = 2.5
+          drawRoundRect(ctx, pillX, pillY, pillW, pillH, 37)
+          ctx.stroke()
+
+          drawShield(ctx, pillX + 52, pillY + pillH / 2, 20, '#00d5ec')
+
+          ctx.fillStyle = '#ffffff'
+          ctx.font = '800 24px "Barlow", sans-serif, system-ui'
           ctx.textAlign = 'center'
-          ctx.fillText('🫀 Organ Donor', 807, pBoxY + 130)
-        }
+          ctx.textBaseline = 'middle'
+          ctx.fillText('SAFESCAN  •  EMERGENCY ID', width / 2 + 20, pillY + pillH / 2 + 1)
 
-        // Medical conditions note
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.75)'
-        ctx.font = '500 20px "Barlow", sans-serif, system-ui'
-        ctx.textAlign = 'left'
-        if (profile.conditions) {
-          ctx.fillText(`Conditions: ${profile.conditions}`, 130, pBoxY + 192)
-        } else {
-          ctx.fillText('Paramedics: Scan QR code below for medication history & physician notes', 130, pBoxY + 192)
-        }
+          // 5. Center High-Contrast QR Card (QR ONLY)
+          const outerX = 135
+          const outerY = 636
+          const outerW = width - 270
+          const outerH = 800
+          ctx.fillStyle = 'rgba(10, 17, 30, 0.96)'
+          drawRoundRect(ctx, outerX, outerY, outerW, outerH, 42)
+          ctx.fill()
+          ctx.strokeStyle = 'rgba(0, 213, 236, 0.68)'
+          ctx.lineWidth = 4
+          drawRoundRect(ctx, outerX, outerY, outerW, outerH, 42)
+          ctx.stroke()
 
-        // 6. Center QR Container (High contrast white inner card)
-        const qrBoxY = 485
-        const qrBoxHeight = 625
-        ctx.fillStyle = 'rgba(10, 17, 30, 0.96)'
-        drawRoundRect(ctx, 90, qrBoxY, width - 180, qrBoxHeight, 32)
-        ctx.fill()
-        ctx.strokeStyle = 'rgba(0, 213, 236, 0.32)'
-        ctx.lineWidth = 2
-        drawRoundRect(ctx, 90, qrBoxY, width - 180, qrBoxHeight, 32)
-        ctx.stroke()
+          ctx.strokeStyle = '#00d5ec'
+          ctx.lineWidth = 6
+          drawCornerBrackets(ctx, outerX + 18, outerY + 18, outerW - 36, outerH - 36, 28, 44)
 
-        const qrSize = 410
-        const qrX = (width - qrSize) / 2
-        const qrY = qrBoxY + 45
-
-        // White background card for QR
-        ctx.fillStyle = '#ffffff'
-        drawRoundRect(ctx, qrX - 25, qrY - 25, qrSize + 50, qrSize + 50, 26)
-        ctx.fill()
-
-        // Draw the QR Code
-        ctx.drawImage(qr, qrX, qrY, qrSize, qrSize)
-
-        // Viewfinder corners around QR
-        ctx.strokeStyle = '#00d5ec'
-        ctx.lineWidth = 5
-        drawCornerBrackets(ctx, qrX - 35, qrY - 35, qrSize + 70, qrSize + 70, 16, 36)
-
-        // 'SCAN FOR MEDICAL INFO' badge pill
-        ctx.fillStyle = '#00d5ec'
-        drawRoundRect(ctx, (width - 280) / 2, qrY + qrSize + 36, 280, 48, 24)
-        ctx.fill()
-        ctx.fillStyle = '#000000'
-        ctx.font = '900 22px "Barlow", sans-serif, system-ui'
-        ctx.textAlign = 'center'
-        ctx.fillText('📷 SCAN FOR MEDICAL INFO', width / 2, qrY + qrSize + 68)
-
-        // Instructions under pill
-        ctx.fillStyle = '#94a3b8'
-        ctx.font = '600 20px "Barlow", sans-serif, system-ui'
-        ctx.textAlign = 'center'
-        ctx.fillText('Point any smartphone camera to open emergency profile instantly', width / 2, qrBoxY + qrBoxHeight - 26)
-
-        // 7. Emergency Contact (ICE) Box
-        const ecY = 1135
-        ctx.fillStyle = 'rgba(15, 23, 42, 0.92)'
-        drawRoundRect(ctx, 90, ecY, width - 180, 215, 28)
-        ctx.fill()
-        ctx.strokeStyle = 'rgba(239, 68, 68, 0.4)'
-        ctx.lineWidth = 2
-        drawRoundRect(ctx, 90, ecY, width - 180, 215, 28)
-        ctx.stroke()
-
-        ctx.fillStyle = '#ef4444'
-        ctx.font = '800 22px "Barlow", sans-serif, system-ui'
-        ctx.textAlign = 'left'
-        ctx.fillText('📞 IN CASE OF EMERGENCY (ICE)', 130, ecY + 50)
-
-        const primaryContact = profile.contacts && profile.contacts[0]
-        if (primaryContact) {
+          const whiteBox = 700
+          const whiteX = (width - whiteBox) / 2
+          const whiteY = 686
           ctx.fillStyle = '#ffffff'
-          ctx.font = '800 38px "Barlow", sans-serif, system-ui'
-          ctx.fillText(`${primaryContact.name} ${primaryContact.rel ? `(${primaryContact.rel})` : ''}`, 130, ecY + 108)
+          drawRoundRect(ctx, whiteX, whiteY, whiteBox, whiteBox, 30)
+          ctx.fill()
 
-          ctx.fillStyle = '#38bdf8'
-          ctx.font = '800 36px "Barlow", sans-serif, system-ui'
-          ctx.fillText(primaryContact.phone, 130, ecY + 162)
-        } else {
-          ctx.fillStyle = '#ffffff'
-          ctx.font = '700 30px "Barlow", sans-serif, system-ui'
-          ctx.fillText('Emergency Profile Active', 130, ecY + 120)
-        }
+          const qrSize = 644
+          const qrX = (width - qrSize) / 2
+          const qrY = whiteY + (whiteBox - qrSize) / 2
+          ctx.drawImage(qr, qrX, qrY, qrSize, qrSize)
 
-        // 8. Footer Info
-        ctx.fillStyle = '#94a3b8'
-        ctx.font = '600 19px "Barlow", sans-serif, system-ui'
-        ctx.textAlign = 'center'
-        ctx.fillText('📱 Perfect for Phone Lock Screen Wallpaper or Wallet Card', width / 2, 1420)
+          // 6. Anonymous Scan Prompt Below QR
+          ctx.fillStyle = '#00d5ec'
+          ctx.font = '800 26px "Barlow", sans-serif, system-ui'
+          ctx.textAlign = 'center'
+          ctx.textBaseline = 'alphabetic'
+          ctx.fillText('SCAN QR CODE  •  WORKS OFFLINE', width / 2, 1492)
 
-        ctx.fillStyle = 'rgba(0, 213, 236, 0.85)'
-        ctx.font = '600 19px monospace'
-        ctx.fillText(profile.url, width / 2, 1458)
+          ctx.fillStyle = '#94a3b8'
+          ctx.font = '500 21px "Barlow", sans-serif, system-ui'
+          ctx.fillText('Medical details & ICE numbers open only when scanned', width / 2, 1532)
 
-        ctx.fillStyle = '#475569'
-        ctx.font = '500 16px "Barlow", sans-serif, system-ui'
-        ctx.fillText('SafeScan Universal Guardian Network • Open in App or Browser', width / 2, 1495)
-
-        finish(canvas.toDataURL('image/png'))
+          finish(canvas.toDataURL('image/png'))
         } catch {
           finish(qrDataUrl)
         }
@@ -467,16 +340,8 @@ export default function CreatePage() {
 
       const qrImg = await generateSafeQRCode(fullQrUrl, profileUrl)
 
-      // Generate the attractive high-resolution emergency ID card (falls back to qrImg if canvas fails)
-      const cardImg = await generateStyledCard(qrImg, {
-        name,
-        bloodType: blood,
-        allergies,
-        contacts,
-        conditions,
-        organDonor: organ,
-        url: profileUrl,
-      })
+      // Generate privacy-safe lock screen QR wallpaper (falls back to qrImg if canvas fails)
+      const cardImg = await generateStyledCard(qrImg)
 
       setSuccess({
         id: data.id,
@@ -535,7 +400,7 @@ export default function CreatePage() {
     a.href = success.cardImg
     const slug = (success.name || 'emergency').toLowerCase().replace(/[^a-z0-9]+/g, '-')
     const ext = success.cardImg.startsWith('data:image/svg+xml') ? 'svg' : 'png'
-    a.download = `safescan-emergency-card-${slug}.${ext}`
+    a.download = `safescan-lockscreen-qr-${slug}.${ext}`
     a.click()
   }
 
@@ -651,8 +516,8 @@ export default function CreatePage() {
           ) : (
             <div className="qr-success show">
               <div style={{fontSize:'2.5rem',marginBottom:10,animation:'fadeInScale .4s ease both'}}>🛡️</div>
-              <h2 style={{fontSize:'1.6rem',fontWeight:800,marginBottom:6}}>Emergency ID Card Ready!</h2>
-              <p style={{marginBottom:20,color:'var(--muted)'}}>Your profile is live. We generated a high-definition Emergency ID Card for you.</p>
+              <h2 style={{fontSize:'1.6rem',fontWeight:800,marginBottom:6}}>Lock Screen QR Ready!</h2>
+              <p style={{marginBottom:20,color:'var(--muted)'}}>Privacy mode: only the QR code appears on your lock screen — mobile numbers &amp; medical details stay hidden until scanned.</p>
 
               {/* Card / QR Toggle */}
               <div style={{display:'flex',justifyContent:'center',gap:8,marginBottom:18}}>
@@ -671,7 +536,7 @@ export default function CreatePage() {
                     boxShadow: viewMode === 'card' ? '0 0 14px rgba(0, 180, 200, 0.35)' : 'none'
                   }}
                   onClick={() => setViewMode('card')}>
-                  🪪 Emergency ID Card
+                  📱 Lock Screen QR
                 </button>
                 <button
                   type="button"
@@ -688,14 +553,14 @@ export default function CreatePage() {
                     boxShadow: viewMode === 'qr' ? '0 0 14px rgba(0, 180, 200, 0.35)' : 'none'
                   }}
                   onClick={() => setViewMode('qr')}>
-                  🏁 QR Code Only
+                  🏁 Raw QR Code
                 </button>
               </div>
 
               {/* Display Preview */}
               {viewMode === 'card' ? (
                 <div style={{maxWidth:360,margin:'0 auto 20px',borderRadius:22,overflow:'hidden',boxShadow:'0 16px 45px rgba(0, 180, 200, 0.22)',border:'2px solid rgba(0, 213, 236, 0.45)'}}>
-                  <img src={success.cardImg} alt="Emergency ID Card" style={{width:'100%',display:'block',height:'auto'}} />
+                  <img src={success.cardImg} alt="Lock Screen Emergency QR Wallpaper" style={{width:'100%',display:'block',height:'auto'}} />
                 </div>
               ) : (
                 <div className="qr-box" style={{animation:'fadeInScale .5s .1s ease both'}}>
@@ -717,7 +582,7 @@ export default function CreatePage() {
               <div className="qr-btns" style={{marginBottom:20}}>
                 <button className="btn-red" onClick={downloadEmergencyCard} style={{background:'var(--accent)',color:'#000',fontWeight:800,boxShadow:'0 0 18px rgba(0, 180, 200, 0.35)'}}>
                   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
-                  Download Emergency Card
+                  Download Lock Screen QR
                 </button>
                 <button className="btn-red" onClick={downloadRawQR} style={{background:'#162032',color:'#fff',border:'1px solid rgba(0,213,236,.3)'}}>
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="2" y="2" width="8" height="8" rx="1"/><rect x="14" y="2" width="8" height="8" rx="1"/><rect x="2" y="14" width="8" height="8" rx="1"/><rect x="17" y="17" width="3" height="3"/></svg>
@@ -746,10 +611,10 @@ export default function CreatePage() {
                   <span style={{fontSize:'.86rem',fontWeight:800,color:'var(--accent)'}}>Pro Tip: Set as Lock Screen Wallpaper</span>
                 </div>
                 <ol style={{fontSize:'.8rem',color:'rgba(255,255,255,.75)',lineHeight:1.8,paddingLeft:18,margin:0}}>
-                  <li>Tap <strong>Download Emergency Card</strong> above.</li>
+                  <li>Tap <strong>Download Lock Screen QR</strong> above.</li>
                   <li>Open your phone <strong>Settings → Wallpaper</strong>.</li>
-                  <li>Set the card as your <strong>Lock Screen Wallpaper</strong>.</li>
-                  <li>First responders can read your emergency details & ICE contact immediately, or scan for complete history without unlocking your phone!</li>
+                  <li>Set it as your <strong>Lock Screen Wallpaper</strong>.</li>
+                  <li>Responders can scan your QR without unlocking your phone, while keeping your mobile numbers &amp; details private until scanned!</li>
                 </ol>
               </div>
 
